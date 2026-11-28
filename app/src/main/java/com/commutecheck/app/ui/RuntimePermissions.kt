@@ -26,7 +26,9 @@ class RuntimePermissions(
     private val activity: AppCompatActivity,
     private val onChanged: () -> Unit = {}
 ) {
-    private val prefs = PreferencesManager(activity)
+    // The activity field initializer runs before attachBaseContext, so the base
+    // context is still null. Preferences must wait until a real callback or onResume.
+    private val prefs by lazy { PreferencesManager(activity) }
     private var inFlight = false
     private var explanationVisible = false
     private var allowBackground = false
