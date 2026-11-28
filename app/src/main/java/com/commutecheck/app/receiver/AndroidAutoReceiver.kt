@@ -7,8 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.util.Log
-import androidx.car.app.connection.CarConnection
 import com.commutecheck.app.data.PreferencesManager
+import com.commutecheck.app.domain.BroadcastTrust
 import com.commutecheck.app.domain.CarPresence
 import com.commutecheck.app.domain.CommuteTrigger
 import com.commutecheck.app.service.CommuteCheckService
@@ -36,6 +36,13 @@ class AndroidAutoReceiver : BroadcastReceiver() {
 
         if (!prefs.isConfigured()) {
             Log.d(TAG, "App not configured (places or watches missing)")
+            return
+        }
+
+        if (!BroadcastTrust.shouldStartCheck(intent.action, CarPresence.isCarConnected(context)) &&
+            intent.action != Intent.ACTION_POWER_DISCONNECTED
+        ) {
+            Log.d(TAG, "Ignoring untrusted ${intent.action}")
             return
         }
 
@@ -71,14 +78,9 @@ class AndroidAutoReceiver : BroadcastReceiver() {
                 Log.i(TAG, "Power disconnected — stopping commute check service")
                 stopCommuteCheck(context)
             }
-            UiModeManager.ACTION_ENTER_CAR_MODE,
-            CarConnection.ACTION_CAR_CONNECTION_UPDATED -> {
-                if (CarPresence.isCarConnected(context)) {
-                    Log.i(TAG, "Car connection detected via ${intent.action}")
-                    CommuteTrigger.requestCheck(context, CommuteTrigger.REASON_CAR_CONNECTION)
-                } else {
-                    Log.d(TAG, "${intent.action} received but car is not connected")
-                }
+            UiModeManager.ACTION_ENTER_CAR_MODE -> {
+                Log.i(TAG, "Car mode detected")
+                CommuteTrigger.requestCheck(context, CommuteTrigger.REASON_CAR_CONNECTION)
             }
         }
     }

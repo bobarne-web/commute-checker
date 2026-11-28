@@ -2,6 +2,8 @@ package com.commutecheck.app.service
 
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import com.commutecheck.app.domain.CommuteEngine
@@ -28,10 +30,16 @@ class CommuteCheckService : Service() {
         notificationHelper = NotificationHelper(this)
         engine = CommuteEngine(this)
 
-        startForeground(
-            NotificationHelper.NOTIFICATION_SERVICE_ID,
-            notificationHelper.createServiceNotification("Checking your commute...")
-        )
+        val notification = notificationHelper.createServiceNotification("Checking your commute...")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NotificationHelper.NOTIFICATION_SERVICE_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            )
+        } else {
+            startForeground(NotificationHelper.NOTIFICATION_SERVICE_ID, notification)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

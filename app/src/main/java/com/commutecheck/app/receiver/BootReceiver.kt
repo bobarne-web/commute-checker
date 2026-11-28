@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.commutecheck.app.domain.BroadcastTrust
+import com.commutecheck.app.domain.CarConnectionMonitor
 
 /**
  * Re-registers listeners after device boot.
@@ -17,8 +19,13 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            Log.i(TAG, "Device booted — CommuteChecker receivers are active")
+        if (intent.action != BroadcastTrust.ACTION_BOOT_COMPLETED &&
+            intent.action != Intent.ACTION_BOOT_COMPLETED
+        ) {
+            Log.d(TAG, "Ignoring ${intent.action}")
+            return
         }
+        Log.i(TAG, "Device booted — CommuteChecker receivers are active")
+        CarConnectionMonitor.start(context)
     }
 }

@@ -31,6 +31,18 @@ class SettingsActivity : AppCompatActivity() {
         ActivityResultContracts.RequestPermission()
     ) { /* banner on Main will refresh when we return */ }
 
+    private val exportLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) DataTransfer.writeExport(this, uri)
+    }
+
+    private val importLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) DataTransfer.confirmImport(this, uri) { }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         prepareEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -84,6 +96,21 @@ class SettingsActivity : AppCompatActivity() {
         usbRow.addView(usbSwitch)
         root.addView(usbRow)
 
+        root.addView(label(getString(R.string.backup_title)))
+        root.addView(TextView(this).apply {
+            text = getString(R.string.backup_description)
+            setTextColor(getColor(R.color.text_secondary))
+        })
+        root.addView(filledButton(getString(R.string.export_backup)) {
+            exportLauncher.launch("commute-checker-backup.json")
+        })
+        root.addView(tonalButton(getString(R.string.share_backup)) {
+            DataTransfer.shareExport(this)
+        })
+        root.addView(tonalButton(getString(R.string.import_backup)) {
+            importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+        })
+
         root.addView(filledButton(getString(R.string.save)) { save() })
         return scaffold.screen
     }
@@ -98,6 +125,19 @@ class SettingsActivity : AppCompatActivity() {
             .setTitle(getString(R.string.background_location_title))
             .setMessage(getString(R.string.background_location_message_usb))
             .setPositiveButton(getString(R.string.background_location_allow)) { _, _ ->
+                val foregroundGranted =
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                        PackageManager.PERMISSION_GRANTED ||
+                        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                        PackageManager.PERMISSION_GRANTED
+                if (!foregroundGranted) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.permission_location_settings_body),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@setPositiveButton
+                }
                 backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
             }
             .setNegativeButton(android.R.string.cancel, null)

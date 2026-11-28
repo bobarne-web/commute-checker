@@ -7,6 +7,7 @@ import android.os.Looper
 import android.util.Log
 import com.commutecheck.app.data.PreferencesManager
 import com.commutecheck.app.service.CommuteCheckService
+import com.commutecheck.app.service.CommuteCheckWorker
 
 /**
  * Starts a commute check from car-connection or last-resort USB events.
@@ -55,7 +56,13 @@ object CommuteTrigger {
         val serviceIntent = Intent(appContext, CommuteCheckService::class.java).apply {
             action = CommuteCheckService.ACTION_CHECK_COMMUTE
         }
-        appContext.startForegroundService(serviceIntent)
+        try {
+            appContext.startForegroundService(serviceIntent)
+        } catch (error: RuntimeException) {
+            if (!isBlockedForegroundStart(error)) throw error
+            Log.w(TAG, "Foreground service start blocked; scheduling a worker", error)
+            CommuteCheckWorker.enqueue(appContext)
+        }
     }
 
     fun requestCheckAfterDebounce(

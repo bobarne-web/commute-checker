@@ -23,10 +23,22 @@
     <!-- Detect USB / power connection (Android Auto) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- One-time prompt to set battery use to Unrestricted -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Only this app's signature (and the system) may deliver boot and power broadcasts. -->
+    <permission
+        android:name="com.commutecheck.app.permission.SYSTEM_BROADCAST"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".CommuteApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
+        android:intentMatchingFlags="enforceIntentFilter"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.CommuteChecker">
@@ -92,26 +104,47 @@
             android:exported="false"
             android:label="@string/pick_location" />
 
-        <!-- Android Auto Connection Receiver -->
+        <!-- Power and car-mode are protected system broadcasts. The signature
+             permission blocks other apps from targeting this component. -->
         <receiver
             android:name=".receiver.AndroidAutoReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="com.commutecheck.app.permission.SYSTEM_BROADCAST">
             <intent-filter>
                 <action android:name="android.intent.action.POWER_CONNECTED" />
                 <action android:name="android.intent.action.POWER_DISCONNECTED" />
                 <action android:name="android.app.action.ENTER_CAR_MODE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Android Auto sends this action without our signature. A spoof is
+             ignored unless the car host provider reports a real connection. -->
+        <receiver
+            android:name=".receiver.CarConnectionReceiver"
+            android:exported="true">
+            <intent-filter>
                 <action android:name="androidx.car.app.connection.action.CAR_CONNECTION_UPDATED" />
             </intent-filter>
         </receiver>
 
-        <!-- Boot receiver to re-register listeners -->
         <receiver
             android:name=".receiver.BootReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="com.commutecheck.app.permission.SYSTEM_BROADCAST">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- Foreground service for commute checking -->
         <service

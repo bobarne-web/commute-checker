@@ -1,8 +1,6 @@
 package com.commutecheck.app.ui
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.os.Bundle
 import android.text.InputType
@@ -14,7 +12,6 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import com.commutecheck.app.R
 import com.commutecheck.app.data.Place
 import com.commutecheck.app.data.PreferencesManager
@@ -38,6 +35,7 @@ class SetupActivity : AppCompatActivity() {
 
     private lateinit var prefs: PreferencesManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val permissions = RuntimePermissions(this)
 
     private lateinit var content: LinearLayout
     private var step: Step = Step.HOME
@@ -46,10 +44,6 @@ class SetupActivity : AppCompatActivity() {
     private var destinationPlace: Place? = null
     private var pendingPlaceName: String = ""
     private var pendingPlaceIsHome: Boolean = true
-
-    private val locationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* picker / geocode will re-check */ }
 
     private val pickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -76,7 +70,7 @@ class SetupActivity : AppCompatActivity() {
         step = firstIncompleteStep()
         setContentView(buildShell())
         renderStep()
-        requestForegroundLocationIfNeeded()
+        permissions.autoAdvance(includeBackground = false)
     }
 
     override fun onDestroy() {
@@ -276,6 +270,7 @@ class SetupActivity : AppCompatActivity() {
         )
         content.addView(heading(getString(R.string.setup_watch_title)))
         content.addView(body(getString(R.string.setup_watch_body, dest.name, formatWindow(preview))))
+        content.addView(body(getString(R.string.setup_auto_note)))
         content.addView(filledButton(getString(R.string.setup_finish)) {
             prefs.upsertWatch(preview)
             finishSetup()
@@ -302,19 +297,6 @@ class SetupActivity : AppCompatActivity() {
             else -> hour
         }
         return String.format("%d:%02d %s", h, minute, amPm)
-    }
-
-    private fun requestForegroundLocationIfNeeded() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
-        }
     }
 
     private fun heading(text: String): TextView = TextView(this).apply {
