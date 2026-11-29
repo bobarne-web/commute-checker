@@ -1,6 +1,7 @@
 package com.commutecheck.app.service
 
 import android.content.Context
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -25,17 +26,25 @@ class CarConnectionPeriodicWorker(
 ) : CoroutineWorker(appContext, params) {
 
     companion object {
+        private const val TAG = "CarConnPeriodic"
         private const val UNIQUE_NAME = "car_connection_periodic"
 
         fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<CarConnectionPeriodicWorker>(
-                15, TimeUnit.MINUTES
-            ).build()
-            WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
-                UNIQUE_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
-                request
-            )
+            try {
+                val request = PeriodicWorkRequestBuilder<CarConnectionPeriodicWorker>(
+                    15, TimeUnit.MINUTES
+                ).build()
+                WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+                    UNIQUE_NAME,
+                    ExistingPeriodicWorkPolicy.UPDATE,
+                    request
+                )
+            } catch (e: IllegalStateException) {
+                // WorkManager is not initialized (unit tests, or its startup
+                // provider failed). Losing the watchdog must never crash the
+                // app — Application.onCreate crashes would crash-loop it.
+                Log.w(TAG, "Cannot schedule car watchdog", e)
+            }
         }
     }
 
