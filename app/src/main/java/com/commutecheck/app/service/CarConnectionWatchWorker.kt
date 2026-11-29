@@ -4,14 +4,17 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.commutecheck.app.notification.NotificationHelper
 import com.commutecheck.app.data.PreferencesManager
 import com.commutecheck.app.domain.BroadcastTrust
 import com.commutecheck.app.domain.CarPresence
@@ -52,24 +55,35 @@ class CarConnectionWatchWorker(
         /** Fallback poll interval while waiting for broadcasts. */
         const val POLL_MS = 5_000L
 
+        private const val WATCH_NOTIFICATION_ID = 1004
+
         /**
          * Arm the watch. REPLACE re-arms the window on a re-plug; the worker
          * no-ops unless a real car connection appears.
+         *
+         * Expedited work is API 31+ only. Below that, WorkManager runs it as a
+         * foreground service and throws if [getForegroundInfo] is missing.
+         * API 31+ uses a job and does not need that service.
          */
         fun enqueue(context: Context) {
-            val request = OneTimeWorkRequestBuilder<CarConnectionWatchWorker>()
-                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                .build()
-            try {
+            WorkScheduling.tryRun(TAG) {
+                val builder = OneTimeWorkRequestBuilder<CarConnectionWatchWorker>()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                }
                 WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
                     UNIQUE_NAME,
                     ExistingWorkPolicy.REPLACE,
-                    request
+                    builder.build()
                 )
-            } catch (e: Exception) {
-                Log.w(TAG, "Watch worker enqueue failed", e)
             }
         }
+    }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val notification = NotificationHelper(applicationContext)
+            .createServiceNotification("Waiting for Android Auto")
+        return ForegroundInfo(WATCH_NOTIFICATION_ID, notification)
     }
 
     override suspend fun doWork(): Result {
@@ -95,12 +109,18 @@ class CarConnectionWatchWorker(
         }
         // Sent by the car host app, so this must be exported (required on
         // Android 14+). Runtime receivers get implicit broadcasts fine.
-        ContextCompat.registerReceiver(
-            applicationContext,
-            receiver,
-            IntentFilter(BroadcastTrust.ACTION_CAR_CONNECTION_UPDATED),
-            ContextCompat.RECEIVER_EXPORTED
-        )
+        var registered = false
+        try {
+            ContextCompat.registerReceiver(
+                applicationContext,
+                receiver,
+                IntentFilter(BroadcastTrust.ACTION_CAR_CONNECTION_UPDATED),
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            registered = true
+        } catch (error: Exception) {
+            Log.w(TAG, "Car receiver not registered; polling only", error)
+        }
 
         try {
             withTimeoutOrNull(WATCH_WINDOW_MS) {
@@ -110,7 +130,13 @@ class CarConnectionWatchWorker(
                 }
             }
         } finally {
-            applicationContext.unregisterReceiver(receiver)
+            if (registered) {
+                try {
+                    applicationContext.unregisterReceiver(receiver)
+                } catch (error: Exception) {
+                    Log.w(TAG, "Car receiver already unregistered", error)
+                }
+            }
         }
 
         if (CarPresence.isCarConnected(applicationContext)) {

@@ -1,13 +1,13 @@
 package com.commutecheck.app.service
 
 import android.content.Context
-import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.commutecheck.app.data.PreferencesManager
+import com.commutecheck.app.domain.CarEpisode
 import com.commutecheck.app.domain.CarPresence
 import com.commutecheck.app.domain.CommuteTrigger
 import java.util.concurrent.TimeUnit
@@ -30,7 +30,7 @@ class CarConnectionPeriodicWorker(
         private const val UNIQUE_NAME = "car_connection_periodic"
 
         fun schedule(context: Context) {
-            try {
+            WorkScheduling.tryRun(TAG) {
                 val request = PeriodicWorkRequestBuilder<CarConnectionPeriodicWorker>(
                     15, TimeUnit.MINUTES
                 ).build()
@@ -39,11 +39,6 @@ class CarConnectionPeriodicWorker(
                     ExistingPeriodicWorkPolicy.UPDATE,
                     request
                 )
-            } catch (e: IllegalStateException) {
-                // WorkManager is not initialized (unit tests, or its startup
-                // provider failed). Losing the watchdog must never crash the
-                // app — Application.onCreate crashes would crash-loop it.
-                Log.w(TAG, "Cannot schedule car watchdog", e)
             }
         }
     }
@@ -51,8 +46,13 @@ class CarConnectionPeriodicWorker(
     override suspend fun doWork(): Result {
         val prefs = PreferencesManager(applicationContext)
         val connected = CarPresence.isCarConnected(applicationContext)
-        val was = prefs.wasCarConnected()
-        if (connected && !was && prefs.isAppEnabled() && prefs.isConfigured()) {
+        if (CarEpisode.shouldFirePeriodic(
+                connected = connected,
+                previouslySeen = prefs.wasCarConnected(),
+                enabled = prefs.isAppEnabled(),
+                configured = prefs.isConfigured()
+            )
+        ) {
             CommuteTrigger.requestCheck(applicationContext, CommuteTrigger.REASON_CAR_CONNECTION)
         }
         prefs.setCarSeenConnected(connected)

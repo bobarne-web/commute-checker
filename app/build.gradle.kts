@@ -19,8 +19,8 @@ android {
         applicationId = "com.commutecheck.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.3.4"
+        versionCode = 9
+        versionName = "1.3.5"
 
         // Read MAPS_API_KEY from local.properties, gradle property (-P), or fall back to empty
         val localProps = Properties()
@@ -98,4 +98,5 @@ dependencies {
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.work:work-testing:2.10.1")
 }

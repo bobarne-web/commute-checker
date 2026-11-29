@@ -44,6 +44,12 @@ object CommuteTrigger {
             Log.d(TAG, "Skipping USB trigger — last-resort opt-in is off")
             return
         }
+        if (reason == REASON_CAR_CONNECTION) {
+            // Record the episode even when the 10-minute cooldown skips the
+            // actual service start, so the periodic worker does not treat the
+            // same connection as a new rising edge.
+            prefs.setCarSeenConnected(true)
+        }
 
         val now = System.currentTimeMillis()
         if (!force && !isCooldownElapsed(prefs.getLastTriggerTime(), now)) {

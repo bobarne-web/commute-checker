@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.car.app.connection.CarConnection
 import androidx.lifecycle.Observer
+import com.commutecheck.app.data.PreferencesManager
 
 /**
  * Observes [CarConnection] while the process is alive so a projection/native
@@ -20,14 +21,17 @@ object CarConnectionMonitor {
         val previous = lastType
         lastType = type
         Log.i(TAG, "Car connection type=$type (was $previous)")
+        val context = activeContext
         if (type == CarConnection.CONNECTION_TYPE_PROJECTION ||
             type == CarConnection.CONNECTION_TYPE_NATIVE
         ) {
             val becameConnected = previous == null ||
                 previous == CarConnection.CONNECTION_TYPE_NOT_CONNECTED
-            if (becameConnected) {
-                activeContext?.let { CommuteTrigger.requestCheck(it, CommuteTrigger.REASON_CAR_CONNECTION) }
+            if (becameConnected && context != null) {
+                CommuteTrigger.requestCheck(context, CommuteTrigger.REASON_CAR_CONNECTION)
             }
+        } else if (context != null) {
+            PreferencesManager(context).setCarSeenConnected(false)
         }
     }
 

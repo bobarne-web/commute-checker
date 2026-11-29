@@ -83,6 +83,9 @@ class AndroidAutoReceiver : BroadcastReceiver() {
             }
             Intent.ACTION_POWER_DISCONNECTED -> {
                 Log.i(TAG, "Power disconnected — stopping commute check service")
+                if (!CarPresence.isCarConnected(context)) {
+                    prefs.setCarSeenConnected(false)
+                }
                 stopCommuteCheck(context)
             }
         }
