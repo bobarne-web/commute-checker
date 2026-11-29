@@ -47,6 +47,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_NOTIFICATION_SETTINGS_SHOWN = "notification_settings_prompt_shown"
         private const val KEY_BACKGROUND_SETTINGS_SHOWN = "background_settings_prompt_shown"
         private const val KEY_DRIVE_SETUP_NOTE_SHOWN = "drive_setup_note_shown"
+        private const val KEY_CAR_SEEN_CONNECTED = "car_seen_connected"
 
         const val DEFAULT_DELAY_THRESHOLD_MIN = 3
     }
@@ -299,4 +300,12 @@ class PreferencesManager(context: Context) {
 
     fun isDriveSetupNoteShown(): Boolean = prefs.getBoolean(KEY_DRIVE_SETUP_NOTE_SHOWN, false)
     fun setDriveSetupNoteShown() = prefs.edit().putBoolean(KEY_DRIVE_SETUP_NOTE_SHOWN, true).apply()
+
+    // --- Last seen car connection state (rising-edge detection for the periodic watcher) ---
+
+    fun wasCarConnected(): Boolean = prefs.getBoolean(KEY_CAR_SEEN_CONNECTED, false)
+
+    fun setCarSeenConnected(connected: Boolean) {
+        prefs.edit().putBoolean(KEY_CAR_SEEN_CONNECTED, connected).apply()
+    }
 }

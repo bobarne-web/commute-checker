@@ -104,8 +104,10 @@
             android:exported="false"
             android:label="@string/pick_location" />
 
-        <!-- Power and car-mode are protected system broadcasts. The signature
-             permission blocks other apps from targeting this component. -->
+        <!-- Power connects are protected system broadcasts on the implicit-
+             broadcast exemption list, so this fires even while the app is
+             stopped. The signature permission blocks other apps from
+             targeting this component. -->
         <receiver
             android:name=".receiver.AndroidAutoReceiver"
             android:exported="true"
@@ -113,12 +115,14 @@
             <intent-filter>
                 <action android:name="android.intent.action.POWER_CONNECTED" />
                 <action android:name="android.intent.action.POWER_DISCONNECTED" />
-                <action android:name="android.app.action.ENTER_CAR_MODE" />
             </intent-filter>
         </receiver>
 
-        <!-- Android Auto sends this action without our signature. A spoof is
-             ignored unless the car host provider reports a real connection. -->
+        <!-- Android Auto sends this action implicitly without our signature,
+             so this receiver only fires while the process is already running
+             (or on a rare explicit send) — it cannot be the wake-up path.
+             A spoof is ignored unless the car host provider reports a real
+             connection, and the worker arm is a safe no-op either way. -->
         <receiver
             android:name=".receiver.CarConnectionReceiver"
             android:exported="true">

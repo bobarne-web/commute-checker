@@ -1,6 +1,5 @@
 package com.commutecheck.app.receiver
 
-import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -11,14 +10,17 @@ import com.commutecheck.app.data.PreferencesManager
 import com.commutecheck.app.domain.BroadcastTrust
 import com.commutecheck.app.domain.CarPresence
 import com.commutecheck.app.domain.CommuteTrigger
+import com.commutecheck.app.service.CarConnectionWatchWorker
 import com.commutecheck.app.service.CommuteCheckService
 
 /**
  * Starts a commute check when the phone actually joins a car session.
  *
- * Preferred signals: Android Auto / car-mode connection.
- * USB power is a last-resort opt-in with debounce and a shared cooldown so a
- * charger plug-in does not fire a check every time.
+ * Every power connect arms a CarConnectionWatchWorker, which waits out the
+ * projection handshake that arrives seconds after USB enumeration and only
+ * triggers when the car host provider confirms a real connection. USB power
+ * remains a last-resort opt-in for plain chargers, with debounce and a shared
+ * cooldown so a charger plug-in does not fire a check every time.
  */
 class AndroidAutoReceiver : BroadcastReceiver() {
 
@@ -48,6 +50,11 @@ class AndroidAutoReceiver : BroadcastReceiver() {
 
         when (intent.action) {
             Intent.ACTION_POWER_CONNECTED -> {
+                // Arm the handshake watch before any opt-in gates — the
+                // projection handshake lands seconds after this broadcast,
+                // and the worker no-ops for plain chargers anyway.
+                CarConnectionWatchWorker.enqueue(context)
+
                 if (!prefs.isUsbTriggerEnabled()) {
                     Log.d(TAG, "USB power ignored — last-resort opt-in is off")
                     return
@@ -77,10 +84,6 @@ class AndroidAutoReceiver : BroadcastReceiver() {
             Intent.ACTION_POWER_DISCONNECTED -> {
                 Log.i(TAG, "Power disconnected — stopping commute check service")
                 stopCommuteCheck(context)
-            }
-            UiModeManager.ACTION_ENTER_CAR_MODE -> {
-                Log.i(TAG, "Car mode detected")
-                CommuteTrigger.requestCheck(context, CommuteTrigger.REASON_CAR_CONNECTION)
             }
         }
     }
