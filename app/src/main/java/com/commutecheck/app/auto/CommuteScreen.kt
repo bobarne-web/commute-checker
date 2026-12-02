@@ -1,5 +1,6 @@
 package com.commutecheck.app.auto
 
+import android.util.Log
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
@@ -65,6 +66,15 @@ class CommuteScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     override fun onGetTemplate(): Template {
+        return try {
+            buildTemplate()
+        } catch (error: Exception) {
+            Log.e(CAR_LOG_TAG, "onGetTemplate failed", error)
+            carFailureTemplate(error)
+        }
+    }
+
+    private fun buildTemplate(): Template {
         val listBuilder = ItemList.Builder()
 
         if (!isLoading) {

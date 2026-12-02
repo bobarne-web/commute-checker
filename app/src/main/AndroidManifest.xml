@@ -156,17 +156,23 @@
             android:foregroundServiceType="location"
             android:exported="false" />
 
-        <!-- Android Auto CarAppService -->
+        <!-- Android Auto CarAppService.
+             Apps targeting Android 16 with enforceIntentFilter reject intents
+             that have no action. Android Auto and Android Automotive OS bind
+             this service with a null action; without allowNullAction the host
+             shows "unexpected error" and the phone process never crashes.
+             See https://developer.android.com/training/cars/platforms/releases -->
         <service
             android:name=".auto.CommuteCarAppService"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:exported="true">
+            android:exported="true"
+            android:intentMatchingFlags="enforceIntentFilter|allowNullAction">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.POI" />
             </intent-filter>
-            <!-- CarPendingIntent uses ACTION_VIEW. enforceIntentFilter would drop it otherwise. -->
+            <!-- CarPendingIntent uses ACTION_VIEW. enforceIntentFilter drops it otherwise. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
             </intent-filter>

@@ -43,6 +43,10 @@ object CarConnectionMonitor {
         started = true
         val app = context.applicationContext
         activeContext = app
-        CarConnection(app).type.observeForever(observer)
+        try {
+            CarConnection(app).type.observeForever(observer)
+        } catch (error: Exception) {
+            Log.e(TAG, "Car connection observer failed", error)
+        }
     }
 }
