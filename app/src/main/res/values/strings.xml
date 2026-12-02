@@ -51,4 +51,25 @@
     <string name="setup_coords_invalid">Enter valid latitude and longitude</string>
     <string name="setup_watch_title">Watch covering now</string>
     <string name="setup_watch_body">A watch named “To %1$s” will run every day from %2$s (a window that includes the current time). You can edit days and season later under Commute Watches.</string>
+    <string name="setup_auto_note">After setup, open Android Auto on this phone and connect it to the car. A Play install shows up in the car after that pairing. Set battery use to Unrestricted so the phone does not sleep through the connection.</string>
+    <string name="permission_location_settings_title">Location is off</string>
+    <string name="permission_location_settings_body">Allow location while using the app. Background access is a later step, after this one.</string>
+    <string name="permission_notification_settings_title">Notifications are off</string>
+    <string name="permission_notification_settings_body">Allow notifications so commute results can appear when Android Auto connects.</string>
+    <string name="permission_background_settings_title">Allow all the time</string>
+    <string name="permission_background_settings_body">Open settings, choose Location, then Allow all the time. That lets a check run when the car connects and this screen is closed.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="drive_setup_title">Before the first drive</string>
+    <string name="drive_setup_body">Open Android Auto and pair this phone with the car after installing. On Samsung, set Commute Checker battery use to Unrestricted so a connection is not missed while the app is asleep.</string>
+    <string name="battery_unrestricted">Set Unrestricted</string>
+    <string name="backup_title">Move to another phone</string>
+    <string name="backup_description">Export places, watches, typical-time history, and settings. The Maps key is not included. Auto Backup and device transfer also copy this data.</string>
+    <string name="export_backup">Export to a file</string>
+    <string name="share_backup">Share backup</string>
+    <string name="import_backup">Import backup</string>
+    <string name="import_backup_confirm">Replace places (%1$d), watches (%2$d), and typical-time history (%3$d samples) with this backup?</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_imported">Backup imported</string>
+    <string name="backup_write_failed">Could not write the backup</string>
+    <string name="backup_read_failed">Could not read that backup</string>
 </resources>

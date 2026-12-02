@@ -75,7 +75,7 @@ class NotificationHelper(private val context: Context) {
         val pendingIntent = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, MainActivity::class.java),
+            openAppIntent(),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -110,8 +110,8 @@ class NotificationHelper(private val context: Context) {
 
         val pendingIntent = PendingIntent.getActivity(
             context,
-            0,
-            Intent(context, MainActivity::class.java),
+            1,
+            openAppIntent(),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val carPendingIntent = createCarAppPendingIntent()
@@ -162,6 +162,17 @@ class NotificationHelper(private val context: Context) {
 
     private fun previewLine(result: RouteCheckResult): String {
         return formatResultLines(result).joinToString(" · ")
+    }
+
+    /**
+     * Matches MainActivity's launcher filter. Android 16 enforceIntentFilter drops
+     * an explicit intent from the system if it has no action.
+     */
+    private fun openAppIntent(): Intent {
+        return Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
     }
 
     private fun createCarAppPendingIntent(): PendingIntent {

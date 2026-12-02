@@ -1,10 +1,7 @@
 package com.commutecheck.app.ui
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Typeface
-import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.Gravity
@@ -12,11 +9,8 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.commutecheck.app.R
 import com.commutecheck.app.data.PreferencesManager
@@ -25,6 +19,7 @@ import com.commutecheck.app.domain.CommuteEngine
 import com.commutecheck.app.domain.DelayMath
 import com.commutecheck.app.domain.RelativeTime
 import com.commutecheck.app.domain.TypicalTime
+import com.commutecheck.app.domain.shouldOfferBackgroundLocation
 import com.commutecheck.app.notification.NotificationHelper
 import kotlinx.coroutines.launch
 
@@ -40,27 +35,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var placesButton: TextView
     private lateinit var watchesButton: TextView
     private var checkInFlight = false
-
-    private val locationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val granted = (permissions[Manifest.permission.ACCESS_FINE_LOCATION] ?: false) ||
-            (permissions[Manifest.permission.ACCESS_COARSE_LOCATION] ?: false)
-        if (!granted) {
-            Toast.makeText(this, "Location permission is required", Toast.LENGTH_LONG).show()
-        } else {
-            requestNotificationPermissionIfNeeded()
-        }
-        updateUI()
+    private val permissions = RuntimePermissions(this) {
+        if (::statusView.isInitialized) updateUI()
     }
-
-    private val backgroundLocationLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { updateUI() }
-
-    private val notificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { updateUI() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         prepareEdgeToEdge()
@@ -75,7 +52,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContentView(buildLayout())
-        requestForegroundPermissions()
     }
 
     override fun onResume() {
@@ -87,6 +63,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
         updateUI()
+        permissions.autoAdvance(includeBackground = true)
+        if (permissions.isQuiet()) {
+            RuntimePermissions.maybePromptBatteryAndAuto(this, prefsManager)
+        }
     }
 
     private fun buildLayout(): View {
@@ -140,7 +120,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(getColor(R.color.on_primary_container))
         })
         backgroundLocationBanner.addView(filledButton(getString(R.string.background_location_allow)) {
-            explainAndRequestBackgroundLocation()
+            permissions.onBackgroundBannerClick()
         })
         root.addView(backgroundLocationBanner)
 
@@ -183,9 +163,9 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Add at least one place and one watch first", Toast.LENGTH_LONG).show()
             return
         }
-        if (!hasLocationPermission()) {
+        if (!permissions.hasForegroundLocation()) {
             Toast.makeText(this, "Location permission is required", Toast.LENGTH_LONG).show()
-            requestForegroundPermissions()
+            permissions.autoAdvance(includeBackground = false)
             return
         }
 
@@ -239,7 +219,7 @@ class MainActivity : AppCompatActivity() {
             !isEnabled -> "Disabled" to R.color.status_disabled
             !prefsManager.isConfigured() ->
                 "Setup required — add places and watches" to R.color.status_warning
-            !hasLocationPermission() ->
+            !permissions.hasForegroundLocation() ->
                 "Location permission required" to R.color.status_warning
             else ->
                 "Active — waiting for Android Auto connection" to R.color.status_active
@@ -247,9 +227,12 @@ class MainActivity : AppCompatActivity() {
         statusView.text = statusText
         statusView.setTextColor(getColor(statusColor))
 
-        val needsBackground = isEnabled &&
-            prefsManager.isConfigured() &&
-            !hasBackgroundLocationPermission()
+        val needsBackground = shouldOfferBackgroundLocation(
+            appEnabled = isEnabled,
+            configured = prefsManager.isConfigured(),
+            foregroundGranted = permissions.hasForegroundLocation(),
+            backgroundGranted = permissions.hasBackgroundLocation()
+        )
         backgroundLocationBanner.visibility = if (needsBackground) View.VISIBLE else View.GONE
 
         renderResults()
@@ -413,56 +396,6 @@ class MainActivity : AppCompatActivity() {
         textSize = 15f
         setTextColor(getColor(R.color.text_secondary))
     }
-
-    private fun requestForegroundPermissions() {
-        if (!hasLocationPermission()) {
-            locationPermissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
-        } else {
-            requestNotificationPermissionIfNeeded()
-        }
-    }
-
-    private fun explainAndRequestBackgroundLocation() {
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.background_location_title))
-            .setMessage(backgroundLocationMessage())
-            .setPositiveButton(getString(R.string.background_location_allow)) { _, _ ->
-                backgroundLocationLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun backgroundLocationMessage(): String {
-        return if (prefsManager.isUsbTriggerEnabled()) {
-            getString(R.string.background_location_message_usb)
-        } else {
-            getString(R.string.background_location_message_car)
-        }
-    }
-
-    private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-    }
-
-    private fun hasLocationPermission(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-
-    private fun hasBackgroundLocationPermission(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

@@ -38,6 +38,16 @@ class PreferencesManager(context: Context) {
         private const val KEY_LAST_ORIGIN_LAT_BITS = "last_origin_lat_bits"
         private const val KEY_LAST_ORIGIN_LNG_BITS = "last_origin_lng_bits"
         private const val KEY_LAST_ORIGIN_SET = "last_origin_set"
+        private const val KEY_ASKED_FOREGROUND = "asked_foreground_permission"
+        private const val KEY_ASKED_NOTIFICATIONS = "asked_notification_permission"
+        private const val KEY_ASKED_BACKGROUND = "asked_background_permission"
+        private const val KEY_BACKGROUND_EXPLANATION_ACCEPTED = "background_explanation_accepted"
+        private const val KEY_BACKGROUND_EXPLANATION_DISMISSED = "background_explanation_dismissed"
+        private const val KEY_FOREGROUND_SETTINGS_SHOWN = "foreground_settings_prompt_shown"
+        private const val KEY_NOTIFICATION_SETTINGS_SHOWN = "notification_settings_prompt_shown"
+        private const val KEY_BACKGROUND_SETTINGS_SHOWN = "background_settings_prompt_shown"
+        private const val KEY_DRIVE_SETUP_NOTE_SHOWN = "drive_setup_note_shown"
+        private const val KEY_CAR_SEEN_CONNECTED = "car_seen_connected"
 
         const val DEFAULT_DELAY_THRESHOLD_MIN = 3
     }
@@ -162,7 +172,13 @@ class PreferencesManager(context: Context) {
 
     fun appendRouteHistory(entry: RouteHistoryEntry) {
         val next = (getRouteHistory() + entry).takeLast(TypicalTime.MAX_HISTORY)
-        prefs.edit().putString(KEY_ROUTE_HISTORY, gson.toJson(next)).apply()
+        saveRouteHistory(next)
+    }
+
+    fun saveRouteHistory(history: List<RouteHistoryEntry>) {
+        prefs.edit()
+            .putString(KEY_ROUTE_HISTORY, gson.toJson(history.takeLast(TypicalTime.MAX_HISTORY)))
+            .apply()
     }
 
     // --- Directions cooldown cache ---
@@ -225,4 +241,71 @@ class PreferencesManager(context: Context) {
 
     /** Places and watches are the setup gate. A missing build-time key fails the check, not setup. */
     fun needsSetup(): Boolean = !isConfigured()
+
+    fun snapshot(): CommuteSnapshot = CommuteSnapshot(
+        places = getPlaces(),
+        watches = getWatches(),
+        routeHistory = getRouteHistory(),
+        appEnabled = isAppEnabled(),
+        delayThresholdMinutes = getDelayThresholdMinutes(),
+        usbTriggerEnabled = isUsbTriggerEnabled()
+    )
+
+    fun applySnapshot(snapshot: CommuteSnapshot) {
+        savePlaces(snapshot.places)
+        saveWatches(snapshot.watches)
+        saveRouteHistory(snapshot.routeHistory)
+        setAppEnabled(snapshot.appEnabled)
+        setDelayThresholdMinutes(snapshot.delayThresholdMinutes)
+        setUsbTriggerEnabled(snapshot.usbTriggerEnabled)
+    }
+
+    fun isForegroundPermissionAsked(): Boolean = prefs.getBoolean(KEY_ASKED_FOREGROUND, false)
+    fun setForegroundPermissionAsked() = prefs.edit().putBoolean(KEY_ASKED_FOREGROUND, true).apply()
+
+    fun isNotificationPermissionAsked(): Boolean = prefs.getBoolean(KEY_ASKED_NOTIFICATIONS, false)
+    fun setNotificationPermissionAsked() = prefs.edit().putBoolean(KEY_ASKED_NOTIFICATIONS, true).apply()
+
+    fun isBackgroundPermissionAsked(): Boolean = prefs.getBoolean(KEY_ASKED_BACKGROUND, false)
+    fun setBackgroundPermissionAsked() = prefs.edit().putBoolean(KEY_ASKED_BACKGROUND, true).apply()
+
+    fun isBackgroundExplanationAccepted(): Boolean =
+        prefs.getBoolean(KEY_BACKGROUND_EXPLANATION_ACCEPTED, false)
+
+    fun setBackgroundExplanationAccepted() {
+        prefs.edit()
+            .putBoolean(KEY_BACKGROUND_EXPLANATION_ACCEPTED, true)
+            .putBoolean(KEY_BACKGROUND_EXPLANATION_DISMISSED, false)
+            .apply()
+    }
+
+    fun isBackgroundExplanationDismissed(): Boolean =
+        prefs.getBoolean(KEY_BACKGROUND_EXPLANATION_DISMISSED, false)
+
+    fun setBackgroundExplanationDismissed() {
+        prefs.edit().putBoolean(KEY_BACKGROUND_EXPLANATION_DISMISSED, true).apply()
+    }
+
+    fun isForegroundSettingsPromptShown(): Boolean = prefs.getBoolean(KEY_FOREGROUND_SETTINGS_SHOWN, false)
+    fun setForegroundSettingsPromptShown() = prefs.edit().putBoolean(KEY_FOREGROUND_SETTINGS_SHOWN, true).apply()
+
+    fun isNotificationSettingsPromptShown(): Boolean =
+        prefs.getBoolean(KEY_NOTIFICATION_SETTINGS_SHOWN, false)
+
+    fun setNotificationSettingsPromptShown() =
+        prefs.edit().putBoolean(KEY_NOTIFICATION_SETTINGS_SHOWN, true).apply()
+
+    fun isBackgroundSettingsPromptShown(): Boolean = prefs.getBoolean(KEY_BACKGROUND_SETTINGS_SHOWN, false)
+    fun setBackgroundSettingsPromptShown() = prefs.edit().putBoolean(KEY_BACKGROUND_SETTINGS_SHOWN, true).apply()
+
+    fun isDriveSetupNoteShown(): Boolean = prefs.getBoolean(KEY_DRIVE_SETUP_NOTE_SHOWN, false)
+    fun setDriveSetupNoteShown() = prefs.edit().putBoolean(KEY_DRIVE_SETUP_NOTE_SHOWN, true).apply()
+
+    // --- Last seen car connection state (rising-edge detection for the periodic watcher) ---
+
+    fun wasCarConnected(): Boolean = prefs.getBoolean(KEY_CAR_SEEN_CONNECTED, false)
+
+    fun setCarSeenConnected(connected: Boolean) {
+        prefs.edit().putBoolean(KEY_CAR_SEEN_CONNECTED, connected).apply()
+    }
 }
